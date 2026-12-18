@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>fraud-console@ml-risk:~ — Credit Card Fraud Detection</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="terminal-shell">
+    <!-- Top Window Chrome -->
+    <header class="term-titlebar">
+      <div class="term-dots" aria-hidden="true">
+        <span class="dot red"></span>
+        <span class="dot yellow"></span>
+        <span class="dot green"></span>
+      </div>
+      <div class="term-title">fraud-console@ml-risk:~/credit-card-fraud-detection — bash</div>
+      <div class="term-status">
+        <span class="status-tag" id="health-pill">[CONN: WAIT]</span>
+        <span class="status-tag muted" id="model-pill">[MODEL: ---]</span>
+      </div>
+    </header>
+
+    <main class="term-body">
+      <!-- ASCII Banner & Interactive CLI -->
+      <section class="term-panel console-panel">
+        <div class="panel-tag">:: INTERACTIVE FRAUD CLI &amp; LIVE STDOUT</div>
+        <pre class="ascii-banner" aria-hidden="true">
+  ___ ___    _   _   _ ___    _____ ___ ___ __  __ ___ _  _   _   _
+ | __| _ \  /_\ | | | |   \  |_   _| __| _ \  \/  |_ _| \| | /_\ | |
+ | _||   / / _ \| |_| | |) |   | | | _||   / |\/| || || .` |/ _ \| |__
+ |_| |_|_\/_/ \_\\___/|___/    |_| |___|_|_\_|  |_|___|_|\_/_/ \_\____|  v1.0
+        </pre>
+
+        <div class="cli-quickbar">
+          <span class="quick-label">QUICK_CMDS:</span>
+          <button type="button" class="cmd-chip" data-cmd="help">help</button>
+          <button type="button" class="cmd-chip" data-cmd="status">status</button>
+          <button type="button" class="cmd-chip" data-cmd="metrics">metrics</button>
+          <button type="button" class="cmd-chip" data-cmd="preset legit" id="btn-load-legit">preset legit</button>
+          <button type="button" class="cmd-chip danger" data-cmd="preset fraud" id="btn-load-fraud">preset fraud</button>
+          <button type="button" class="cmd-chip" data-cmd="score">score</button>
+          <button type="button" class="cmd-chip" data-cmd="clear">clear</button>
+        </div>
+
+        <div class="terminal-log" id="terminal-log" aria-live="polite"></div>
+
+        <form id="cli-form" class="cli-prompt-row" autocomplete="off">
+          <label for="cli-input" class="prompt-label">analyst@fraud-engine:~$</label>
+          <input
+            type="text"
+            id="cli-input"
+            class="cli-input"
+            placeholder="type a command (e.g. 'help', 'preset fraud', 'threshold 0.40', 'score')..."
+          />
+          <button type="submit" class="term-btn">EXEC</button>
+        </form>
+      </section>
+
+      <!-- Telemetry KPI Strip -->
+      <section class="kpi-grid" aria-label="Model performance telemetry">
+        <article class="term-panel kpi-card">
+          <div class="panel-tag">:: HOLDOUT PR-AUC</div>
+          <strong class="kpi-value" id="kpi-pr-auc">---</strong>
+          <span class="kpi-note">primary imbalanced metric</span>
+        </article>
+        <article class="term-panel kpi-card">
+          <div class="panel-tag">:: HOLDOUT ROC-AUC</div>
+          <strong class="kpi-value" id="kpi-roc-auc">---</strong>
+          <span class="kpi-note">ranking discrimination</span>
+        </article>
+        <article class="term-panel kpi-card">
+          <div class="panel-tag">:: PRECISION / RECALL</div>
+          <strong class="kpi-value" id="kpi-prec-rec">---</strong>
+          <span class="kpi-note" id="kpi-f1-note">at tuned threshold</span>
+        </article>
+        <article class="term-panel kpi-card">
+          <div class="panel-tag">:: DATASET FRAUD RATE</div>
+          <strong class="kpi-value" id="kpi-fraud-rate">---</strong>
+          <span class="kpi-note" id="kpi-rows-note">---</span>
+        </article>
+      </section>
+
+      <!-- Transaction Simulator & Output -->
+      <section class="term-panel">
+        <div class="panel-header-row">
+          <div class="panel-tag">:: TRANSACTION PAYLOAD INSPECTOR &amp; SCORER</div>
+          <div class="preset-actions">
+            <button type="button" class="term-btn secondary" id="btn-panel-legit">LOAD_LEGIT</button>
+            <button type="button" class="term-btn danger" id="btn-panel-fraud">LOAD_FRAUD</button>
+            <button type="button" class="term-btn ghost" id="btn-reset-form">RESET_ZERO</button>
+          </div>
+        </div>
+
+        <div class="simulator-layout">
+          <form id="tx-form" class="tx-form">
+            <div class="threshold-bar">
+              <label for="threshold-slider">
+                --threshold=<strong id="threshold-display">0.500</strong>
+              </label>
+              <input type="range" id="threshold-slider" min="0.05" max="0.95" step="0.025" value="0.50" />
+              <span class="sweep-preview" id="sweep-preview">CV_PREC: --- | CV_REC: ---</span>
+            </div>
+
+            <div class="field-grid primary-fields">
+              <label>Time (s) <input type="number" step="0.1" min="0" name="Time" value="43200" required /></label>
+              <label>Amount ($) <input type="number" step="0.01" min="0" name="Amount" value="84.50" required /></label>
+              <label>V14 <input type="number" step="0.01" name="V14" value="0" required /></label>
+              <label>V17 <input type="number" step="0.01" name="V17" value="0" required /></label>
+              <label>V12 <input type="number" step="0.01" name="V12" value="0" required /></label>
+              <label>V10 <input type="number" step="0.01" name="V10" value="0" required /></label>
+              <label>V4 <input type="number" step="0.01" name="V4" value="0" required /></label>
+              <label>V11 <input type="number" step="0.01" name="V11" value="0" required /></label>
+            </div>
+
+            <details class="pca-accordion">
+              <summary>[+] EXPAND PCA_VECTOR (V1..V28)</summary>
+              <div class="field-grid secondary-fields" id="extra-v-fields"></div>
+            </details>
+
+            <div class="submit-row">
+              <button type="submit" class="term-btn primary" id="btn-score">&gt; RUN POST /api/predict</button>
+            </div>
+          </form>
+
+          <aside class="result-card" id="result-card">
+            <div class="result-top">
+              <span class="risk-badge low" id="risk-badge">[READY]</span>
+              <span class="verdict-text" id="verdict-text">awaiting payload...</span>
+            </div>
+
+            <div class="prob-meter">
+              <div class="prob-header">
+                <span>FRAUD_PROBABILITY</span>
+                <strong id="prob-value">0.00%</strong>
+              </div>
+              <div class="ascii-meter" id="ascii-meter">[--------------------] 0.00%</div>
+              <div class="meter-track">
+                <div class="meter-fill" id="prob-bar" style="width: 0%;"></div>
+                <div class="meter-threshold" id="prob-threshold-marker" style="left: 50%;"></div>
+              </div>
+            </div>
+
+            <div class="drivers-block">
+              <h3>:: TOP_RISK_DRIVERS (z-score * weight)</h3>
+              <ul class="drivers-list" id="drivers-list">
+                <li class="empty-msg">no transaction scored yet</li>
+              </ul>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- Model Analytics & Curves -->
+      <section class="two-col">
+        <article class="term-panel">
+          <div class="panel-tag">:: 3-FOLD STRATIFIED CV BENCHMARK</div>
+          <div class="table-wrap">
+            <table class="data-table" id="benchmark-table">
+              <thead>
+                <tr>
+                  <th>MODEL</th>
+                  <th>PR-AUC</th>
+                  <th>ROC-AUC</th>
+                  <th>PREC</th>
+                  <th>REC</th>
+                  <th>F1</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <h3 class="subhead">:: HOLDOUT CONFUSION MATRIX</h3>
+          <div class="cm-grid" id="cm-grid">
+            <div class="cm-cell good"><span>[TN] TRUE_NEG</span><strong id="cm-tn">---</strong></div>
+            <div class="cm-cell warn"><span>[FP] FALSE_POS</span><strong id="cm-fp">---</strong></div>
+            <div class="cm-cell danger"><span>[FN] FALSE_NEG</span><strong id="cm-fn">---</strong></div>
+            <div class="cm-cell good"><span>[TP] TRUE_POS</span><strong id="cm-tp">---</strong></div>
+          </div>
+        </article>
+
+        <article class="term-panel">
+          <div class="panel-tag">:: PRECISION-RECALL &amp; ROC TELEMETRY</div>
+          <div class="charts-row">
+            <div class="chart-box">
+              <h4>PR_CURVE (rec vs prec)</h4>
+              <svg id="pr-chart" viewBox="0 0 300 220" class="svg-chart"></svg>
+            </div>
+            <div class="chart-box">
+              <h4>ROC_CURVE (fpr vs tpr)</h4>
+              <svg id="roc-chart" viewBox="0 0 300 220" class="svg-chart"></svg>
+            </div>
+          </div>
+
+          <h3 class="subhead">:: GLOBAL FEATURE IMPORTANCES</h3>
+          <div id="importance-bars" class="importance-bars"></div>
+        </article>
+      </section>
+
+      <!-- Batch CSV Scanner -->
+      <section class="term-panel">
+        <div class="panel-header-row">
+          <div class="panel-tag">:: BATCH CSV FRAUD SCANNER (Time, V1..V28, Amount)</div>
+          <button type="button" class="term-btn secondary" id="btn-download-sample">GEN_SAMPLE_40.CSV</button>
+        </div>
+
+        <form id="batch-form" class="batch-controls">
+          <input type="file" id="batch-file" accept=".csv" required />
+          <button type="submit" class="term-btn primary">&gt; SCAN_BATCH_CSV</button>
+        </form>
+
+        <div id="batch-summary" class="batch-summary hidden"></div>
+        <div class="table-wrap hidden" id="batch-table-wrap">
+          <table class="data-table" id="batch-table">
+            <thead>
+              <tr>
+                <th>ROW_ID</th>
+                <th>TIME(s)</th>
+                <th>AMOUNT($)</th>
+                <th>PROB</th>
+                <th>TIER</th>
+                <th>VERDICT</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
