@@ -73,6 +73,10 @@ class FraudPredictor:
 
     def predict_one(self, transaction: dict[str, float], threshold: float | None = None) -> dict[str, Any]:
         """Score a single transaction dictionary."""
+        missing = [col for col in RAW_FEATURES if col not in transaction]
+        if missing:
+            raise ValueError(f"Missing required transaction features: {', '.join(missing)}")
+
         active_threshold = self.default_threshold if threshold is None else float(threshold)
         row_df = pd.DataFrame([{col: float(transaction[col]) for col in RAW_FEATURES}])
         validate_dataframe(row_df, require_target=False)
@@ -96,6 +100,9 @@ class FraudPredictor:
     ) -> dict[str, Any]:
         """Score a DataFrame of transactions and return summary plus top risky rows."""
         validate_dataframe(df, require_target=False)
+        if len(df) == 0:
+            raise ValueError("Input CSV contains no transaction rows.")
+
         active_threshold = self.default_threshold if threshold is None else float(threshold)
 
         probs = self.pipeline.predict_proba(df[RAW_FEATURES])[:, 1]
