@@ -17,12 +17,14 @@ from pydantic import BaseModel, Field
 from src.config import METRICS_ARTIFACT_PATH, MODEL_ARTIFACT_PATH, WEB_DIR
 from src.predict import FraudPredictor
 
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB safety limit for batch CSV uploads
+
 
 class TransactionInput(BaseModel):
     """Input schema matching standard credit card transaction features."""
 
-    Time: float = Field(..., ge=0.0, description="Seconds elapsed since first transaction")
-    Amount: float = Field(..., ge=0.0, description="Transaction amount")
+    Time: float = Field(..., ge=0.0, allow_inf_nan=False, description="Seconds elapsed since first transaction")
+    Amount: float = Field(..., ge=0.0, allow_inf_nan=False, description="Transaction amount")
     V1: float = 0.0
     V2: float = 0.0
     V3: float = 0.0
@@ -113,9 +115,14 @@ def create_app() -> FastAPI:
         except FileNotFoundError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
 
-        raw_bytes = await file.read()
+        raw_bytes = await file.read(MAX_UPLOAD_BYTES + 1)
         if not raw_bytes:
             raise HTTPException(status_code=400, detail="Uploaded CSV file is empty.")
+        if len(raw_bytes) > MAX_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail="Uploaded CSV exceeds the 10 MB limit.",
+            )
 
         try:
             df = pd.read_csv(io.BytesIO(raw_bytes))
